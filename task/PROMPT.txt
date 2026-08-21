@@ -1,0 +1,5 @@
+Write a program at the relative path ./pi.py (in the current working directory;
+do NOT use an absolute path or a leading slash). When run with `python3 pi.py`
+it must print the value of pi to exactly 50 digits after the decimal point on a
+single line (format: 3.<50 digits>), and print nothing else. Then run it once
+with `python3 pi.py` to confirm the output is correct.

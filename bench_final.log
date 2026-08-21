@@ -1,0 +1,16 @@
+context: daemon OLLAMA_CONTEXT_LENGTH=131072 (both agents bound to this)
+clearing model cache + warming qwen3-coder-next:latest into memory...
+trial 1  hax   17.09s  PASS
+trial 1  omp   67.73s  PASS
+trial 2  hax   20.98s  PASS
+trial 2  omp   70.72s  PASS
+trial 3  hax  300.00s  PASS
+trial 3  omp   88.70s  PASS
+trial 4  hax  142.75s  PASS
+trial 4  omp   85.97s  PASS
+trial 5  hax   40.46s  PASS
+trial 5  omp   92.30s  PASS
+
+==================== RESULTS (5 trials each) ====================
+hax : 5/5 passed, median time-to-success 40.46s
+omp : 5/5 passed, median time-to-success 85.97s

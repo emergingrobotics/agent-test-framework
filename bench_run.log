@@ -1,0 +1,13 @@
+context: daemon OLLAMA_CONTEXT_LENGTH=131072 (both agents bound to this)
+warming qwen3-coder-next:latest into memory...
+trial 1  hax   12.70s  PASS
+trial 1  omp  112.71s  PASS
+trial 2  hax   13.56s  PASS
+trial 2  omp  8817.63s  FAIL
+    kept failing workdir: /tmp/pibench.omp.A48lXy
+trial 3  hax   19.52s  PASS
+trial 3  omp  107.70s  PASS
+
+==================== RESULTS (3 trials each) ====================
+hax : 3/3 passed, median time-to-success 13.56s
+omp : 2/3 passed, median time-to-success 110.20s
