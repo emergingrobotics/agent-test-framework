@@ -1,0 +1,29 @@
+{
+  "name": "subscription",
+  "//": "Claude Code only, on your Claude subscription: export CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`. Subscription tokens may not be used by pi or itsy.",
+  "image": "ghcr.io/gherlein/botbrig:latest",
+  "trials": 3,
+  "cases": ["skills-canary", "go-pi", "rust-pi", "go-lru-ttl", "rust-expr", "go-ringbuf-bugfix", "rust-json"],
+  "models": {
+    "sonnet": {
+      "provider": "anthropic",
+      "auth": "subscription",
+      "id": "claude-sonnet-5-5",
+      "key_env": "CLAUDE_CODE_OAUTH_TOKEN",
+      "hosts": ["api.anthropic.com"],
+      "context_window": 200000
+    },
+    "opus": {
+      "provider": "anthropic",
+      "auth": "subscription",
+      "id": "claude-opus-5-5",
+      "key_env": "CLAUDE_CODE_OAUTH_TOKEN",
+      "hosts": ["api.anthropic.com"],
+      "context_window": 200000
+    }
+  },
+  "contenders": [
+    { "agent": "claude", "model": "sonnet" },
+    { "agent": "claude", "model": "opus" }
+  ]
+}

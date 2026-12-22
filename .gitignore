@@ -1,0 +1,8 @@
+# build output
+/bin/
+
+# run output: every run folder, including selftest scratch
+/runs/
+
+# rust build dirs if a case is built in place by hand
+target/

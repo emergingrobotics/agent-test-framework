@@ -1,0 +1,11 @@
+{
+  "id": "go-lru-ttl",
+  "title": "Concurrent generic LRU cache with TTL and eviction callbacks",
+  "lang": "go",
+  "difficulty": "medium",
+  "timeout_sec": 1200,
+  "skills": ["go-testing"],
+  "score_cmd": "go test -json -race -count=1 -run '^TestOracle' ./...",
+  "parser": "go-test-json",
+  "min_tests": 12
+}

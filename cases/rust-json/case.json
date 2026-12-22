@@ -1,0 +1,11 @@
+{
+  "id": "rust-json",
+  "title": "Strict RFC 8259 JSON parser and canonical serializer, std only",
+  "lang": "rust",
+  "difficulty": "hard",
+  "timeout_sec": 1800,
+  "skills": ["rust-std-only"],
+  "score_cmd": "cargo test --offline --test oracle 2>&1",
+  "parser": "cargo-test",
+  "min_tests": 16
+}

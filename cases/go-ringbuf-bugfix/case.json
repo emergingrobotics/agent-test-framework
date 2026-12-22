@@ -1,0 +1,11 @@
+{
+  "id": "go-ringbuf-bugfix",
+  "title": "Find and fix the bugs in a concurrent ring buffer whose visible tests pass",
+  "lang": "go",
+  "difficulty": "hard",
+  "timeout_sec": 1500,
+  "skills": ["go-testing", "debugging-from-tests"],
+  "score_cmd": "go test -json -race -count=1 -run '^TestOracle' ./...",
+  "parser": "go-test-json",
+  "min_tests": 12
+}

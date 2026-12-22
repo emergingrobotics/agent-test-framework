@@ -1,0 +1,11 @@
+{
+  "id": "rust-expr",
+  "title": "Integer expression parser and evaluator with exact error positions",
+  "lang": "rust",
+  "difficulty": "hard",
+  "timeout_sec": 1500,
+  "skills": ["rust-std-only"],
+  "score_cmd": "cargo test --offline --test oracle 2>&1",
+  "parser": "cargo-test",
+  "min_tests": 14
+}

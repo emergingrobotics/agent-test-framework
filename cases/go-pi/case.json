@@ -1,0 +1,11 @@
+{
+  "id": "go-pi",
+  "title": "Print pi to 50 decimals in Go",
+  "lang": "go",
+  "difficulty": "easy",
+  "timeout_sec": 600,
+  "skills": ["high-precision-arithmetic"],
+  "score_cmd": "go test -json -count=1 -run '^TestOracle' ./...",
+  "parser": "go-test-json",
+  "min_tests": 2
+}

@@ -1,0 +1,11 @@
+{
+  "id": "skills-canary",
+  "title": "Prove the agent loaded the mounted skill",
+  "lang": "go",
+  "difficulty": "easy",
+  "timeout_sec": 300,
+  "skills": ["build-stamp"],
+  "score_cmd": "go test -json -count=1 -run '^TestOracle' ./...",
+  "parser": "go-test-json",
+  "min_tests": 1
+}

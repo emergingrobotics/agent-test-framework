@@ -1,0 +1,31 @@
+{
+  "name": "foundation",
+  "//": "pi and itsy against each other and against Claude Code, every agent on the same foundation model",
+  "image": "ghcr.io/gherlein/botbrig:latest",
+  "trials": 3,
+  "cases": ["skills-canary", "go-pi", "rust-pi", "go-lru-ttl", "rust-expr", "go-ringbuf-bugfix", "rust-json"],
+  "models": {
+    "sonnet": {
+      "provider": "anthropic",
+      "id": "claude-sonnet-5-5",
+      "key_env": "ANTHROPIC_API_KEY",
+      "hosts": ["api.anthropic.com"],
+      "context_window": 200000
+    },
+    "opus": {
+      "provider": "anthropic",
+      "id": "claude-opus-5-5",
+      "key_env": "ANTHROPIC_API_KEY",
+      "hosts": ["api.anthropic.com"],
+      "context_window": 200000
+    }
+  },
+  "contenders": [
+    { "agent": "claude", "model": "sonnet" },
+    { "agent": "pi",     "model": "sonnet" },
+    { "agent": "itsy",   "model": "sonnet" },
+    { "agent": "claude", "model": "opus" },
+    { "agent": "pi",     "model": "opus" },
+    { "agent": "itsy",   "model": "opus" }
+  ]
+}

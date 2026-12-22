@@ -1,0 +1,21 @@
+{
+  "name": "smoke",
+  "//": "one quick trial per agent on the two easiest cases: proves keys, mounts, skills and scoring work",
+  "image": "ghcr.io/gherlein/botbrig:latest",
+  "trials": 1,
+  "cases": ["skills-canary", "go-pi"],
+  "models": {
+    "sonnet": {
+      "provider": "anthropic",
+      "id": "claude-sonnet-5-5",
+      "key_env": "ANTHROPIC_API_KEY",
+      "hosts": ["api.anthropic.com"],
+      "context_window": 200000
+    }
+  },
+  "contenders": [
+    { "agent": "claude", "model": "sonnet" },
+    { "agent": "pi",     "model": "sonnet" },
+    { "agent": "itsy",   "model": "sonnet" }
+  ]
+}

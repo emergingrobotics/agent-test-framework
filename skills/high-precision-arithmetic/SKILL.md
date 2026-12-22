@@ -1,19 +1,31 @@
 ---
 name: high-precision-arithmetic
-description: Use when a task requires computing numeric values to many exact digits of precision in Python, beyond what float64 can represent.
+description: Use when a task needs a numeric value to many exact digits (pi, e, sqrt(2)) beyond what float64 holds, in Go or in Rust without external crates.
 ---
 
-# High-precision arithmetic in Python
+# High-precision arithmetic in Go and Rust
 
-`float` carries only ~15-17 significant decimal digits. For more, use one of:
+`float64` carries ~15-17 significant digits. For more:
 
-- **`decimal.Decimal`** with an explicit context precision:
-  `from decimal import Decimal, getcontext; getcontext().prec = 60`.
-  Set precision comfortably higher than the digits you must print, then slice,
-  so the final digits are not corrupted by rounding at the working boundary.
-- **`math.pi` is NOT enough** — it is a float and correct only to ~15 places.
+## Go
 
-To print a constant like pi to N exact decimals, obtain it from a
-sufficiently-precise source (a high-precision series/algorithm, or a library
-such as `mpmath` if available) computed at precision > N, then format exactly N
-digits after the decimal point on a single line with no trailing text.
+Use `math/big`. `big.Float` with `SetPrec(bits)` (bits ≈ digits × 3.33 + 64 guard), or
+exact integer arithmetic with `big.Int`. Never start from `math.Pi`: it is a float64.
+
+## Rust (std only, no crates)
+
+There is no big-number type in `std`. Compute with fixed-point integers instead:
+
+- Machin's formula: pi = 16·atan(1/5) − 4·atan(1/239). Evaluate each `atan(1/x)` as a
+  series over a big integer scaled by 10^(N+guard), stored as `Vec<u32>` limbs in base
+  10^9, with only three operations needed: add/sub of two big numbers, and divide a
+  big number by a small `u32`/`u64`.
+- Or a spigot algorithm (Rabinowitz–Wagon) that emits decimal digits using only
+  `Vec<u32>` and small integer arithmetic. Watch the "predigit" carry handling (runs of 9s).
+
+## Both
+
+Work with at least 10 guard digits beyond what you print, then **truncate** to the
+digits required; do not round unless the task says to. Print exactly the requested
+format, with no trailing text. Verify against a known prefix
+(3.14159265358979323846264338327950288419716939937510…) before finishing.

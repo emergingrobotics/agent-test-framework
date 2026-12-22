@@ -1,0 +1,11 @@
+{
+  "id": "rust-pi",
+  "title": "Print pi to N decimals in Rust with no crates",
+  "lang": "rust",
+  "difficulty": "medium",
+  "timeout_sec": 900,
+  "skills": ["high-precision-arithmetic", "rust-std-only"],
+  "score_cmd": "cargo test --offline --test oracle 2>&1",
+  "parser": "cargo-test",
+  "min_tests": 6
+}
