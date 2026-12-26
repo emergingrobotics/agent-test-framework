@@ -94,6 +94,7 @@ func cmdRun(ctx context.Context, args []string) error {
 	resume := fs.Bool("resume", false, "finish an existing run folder, skipping scored trials")
 	dry := fs.Bool("dry-run", false, "print the plan and one trial's botbrig config; run nothing")
 	brig := fs.String("botbrig", "botbrig", "botbrig launcher")
+	tscale := fs.Float64("timeout-scale", 1, "multiply every case's agent time limit (same for all contenders)")
 	fs.Parse(args)
 
 	m, err := bench.LoadMatrix(*matrix)
@@ -136,7 +137,7 @@ func cmdRun(ctx context.Context, args []string) error {
 		return err
 	}
 	r := &bench.Runner{Root: root(), Matrix: m, Cases: cases, RunDir: runDir,
-		Botbrig: *brig, Jobs: *jobs, Resume: *resume, DryRun: *dry, Log: os.Stdout}
+		Botbrig: *brig, Jobs: *jobs, Resume: *resume, DryRun: *dry, TimeoutScale: *tscale, Log: os.Stdout}
 	fmt.Printf("run %s: %d case(s) x %d contender(s) x %d trial(s) -> %s\n",
 		runID, len(cases), len(m.Contenders), m.Trials, runDir)
 	runErr := r.Run(ctx)

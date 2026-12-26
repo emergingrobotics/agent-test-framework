@@ -2,6 +2,8 @@ package bench
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,6 +88,8 @@ func TestMatrixValidation(t *testing.T) {
 		"sub on pi":        `{"name":"m","models":{"s":{"provider":"anthropic","auth":"subscription","id":"x","key_env":"K","hosts":["h"]}},"contenders":[{"agent":"pi","model":"s"}]}`,
 		"sub on openai":    `{"name":"m","models":{"s":{"provider":"openai","auth":"subscription","id":"x","key_env":"K","hosts":["h"]}},"contenders":[]}`,
 		"bad auth":         `{"name":"m","models":{"s":{"provider":"anthropic","auth":"cookie","id":"x","key_env":"K","hosts":["h"]}},"contenders":[{"agent":"claude","model":"s"}]}`,
+		"trigger on pi":    `{"name":"m","models":{"s":{"provider":"anthropic","id":"x","key_env":"K","hosts":["h"]}},"contenders":[{"agent":"pi","model":"s","skill_trigger":"auto"}]}`,
+		"bad trigger":      `{"name":"m","models":{"s":{"provider":"anthropic","id":"x","key_env":"K","hosts":["h"]}},"contenders":[{"agent":"itsy","model":"s","skill_trigger":"manual"}]}`,
 		"dup label":        `{"name":"m","models":{"s":{"provider":"anthropic","id":"x","key_env":"K","hosts":["h"]}},"contenders":[{"agent":"pi","model":"s"},{"agent":"pi","model":"s"}]}`,
 	}
 	dir := t.TempDir()
@@ -110,6 +114,14 @@ func TestMatrixValidation(t *testing.T) {
 	}
 	if got := keyEnvName(m.Models["s"]); got != "ANTHROPIC_API_KEY" {
 		t.Errorf("api-key env = %s", got)
+	}
+	trig, err := LoadMatrix(write(`{"name":"m","models":{"s":{"provider":"anthropic","id":"x","key_env":"K","hosts":["h"]}},
+	  "contenders":[{"agent":"itsy","model":"s"},{"agent":"itsy","model":"s","label":"itsy-native","skill_trigger":"as-is"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trig.Contenders[0].SkillTrigger != "auto" || trig.Contenders[1].SkillTrigger != "as-is" {
+		t.Errorf("skill_trigger default/override: %q %q", trig.Contenders[0].SkillTrigger, trig.Contenders[1].SkillTrigger)
 	}
 	for name, s := range bad {
 		if _, err := LoadMatrix(write(s)); err == nil {
@@ -216,5 +228,72 @@ func TestCopyWorkForScoringDropsAgentGoTests(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dst, p)); err == nil {
 			t.Errorf("%s copied", p)
 		}
+	}
+}
+
+func TestTimeoutScale(t *testing.T) {
+	c := &Case{TimeoutSec: 600}
+	if got := (&Runner{}).agentTimeout(c); got != 600 {
+		t.Errorf("default scale: %d", got)
+	}
+	if got := (&Runner{TimeoutScale: 2}).agentTimeout(c); got != 1200 {
+		t.Errorf("scale 2: %d", got)
+	}
+	if got := (&Runner{TimeoutScale: 2}).agentTimeout(&Case{}); got != 1800 {
+		t.Errorf("scale 2 on default 900: %d", got)
+	}
+}
+
+func TestWithAutoTrigger(t *testing.T) {
+	in := "---\nname: x\ndescription: d\n---\nbody\n---\nmore\n"
+	got, err := withAutoTrigger(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "---\nname: x\ndescription: d\ntrigger: auto\n---\nbody\n---\nmore\n"
+	if got != want {
+		t.Errorf("got %q", got)
+	}
+	got, _ = withAutoTrigger("---\nname: x\ntrigger: manual\n---\nb\n")
+	if strings.Count(got, "trigger:") != 1 || !strings.Contains(got, "trigger: auto") {
+		t.Errorf("existing trigger not replaced: %q", got)
+	}
+	if _, err := withAutoTrigger("no frontmatter"); err == nil {
+		t.Error("accepted a skill without frontmatter")
+	}
+}
+
+func TestMatrixBaseURLEnv(t *testing.T) {
+	const tmpl = `{"name":"m","models":{"q":{"provider":"openai-compatible","id":"x","base_url":%q}},"contenders":[{"agent":"pi","model":"q"}]}`
+	load := func(base string) (*Matrix, error) {
+		var m Matrix
+		if err := json.Unmarshal([]byte(fmt.Sprintf(tmpl, base)), &m); err != nil {
+			t.Fatal(err)
+		}
+		return &m, m.validate()
+	}
+
+	t.Setenv("BENCH_TEST_URL", "http://gpu-box.lan:11434")
+	m, err := load("${BENCH_TEST_URL}/v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md := m.Models["q"]; md.BaseURL != "http://gpu-box.lan:11434/v1" || len(md.Hosts) != 1 || md.Hosts[0] != "gpu-box.lan:11434" {
+		t.Errorf("expanded to %q, hosts %v", md.BaseURL, md.Hosts)
+	}
+
+	m, err = load("${BENCH_TEST_UNSET:-https://models.example.com}/v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md := m.Models["q"]; md.BaseURL != "https://models.example.com/v1" || md.Hosts[0] != "models.example.com" {
+		t.Errorf("default: %q, hosts %v", md.BaseURL, md.Hosts)
+	}
+
+	if _, err := load("${BENCH_TEST_UNSET}/v1"); err == nil || !strings.Contains(err.Error(), "BENCH_TEST_UNSET") {
+		t.Errorf("unset variable: got %v, want an error naming it", err)
+	}
+	if _, err := load("not a url"); err == nil {
+		t.Error("accepted a base_url with no host")
 	}
 }

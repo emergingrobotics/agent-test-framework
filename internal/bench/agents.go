@@ -77,11 +77,15 @@ func prepareAgentHome(agent string, md *Model, home string) error {
 	}
 	if agent == "pi" && md.Provider == "openai-compatible" {
 		// pi resolves apiKey as an environment variable name.
+		model := map[string]any{"id": md.ID, "name": md.ID}
+		if md.ContextWindow > 0 {
+			model["contextWindow"] = md.ContextWindow
+		}
 		cfg := map[string]any{"providers": map[string]any{"bench": map[string]any{
 			"baseUrl": md.BaseURL,
 			"api":     "openai-completions",
 			"apiKey":  "OPENAI_API_KEY",
-			"models":  []map[string]any{{"id": md.ID, "name": md.ID}},
+			"models":  []map[string]any{model},
 		}}}
 		b, _ := json.MarshalIndent(cfg, "", "  ")
 		dir := filepath.Join(home, ".pi", "agent")
@@ -191,3 +195,47 @@ func shellQuote(s string) string {
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+// itsyAutoTrigger rewrites a staged SKILL.md so itsy injects it. itsy treats a
+// skill without a "trigger:" key as manual, and injects manual skills only on an
+// interactive "/skill use", which a headless run never sends; so a standard
+// SKILL.md would be mounted but never shown to the model. A trial mounts only its
+// own case's skills, so "auto" (always inject) means "these are this task's
+// skills", which matches what claude and pi are told.
+func itsyAutoTrigger(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	out, err := withAutoTrigger(string(b))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return os.WriteFile(path, []byte(out), 0o644)
+}
+
+func withAutoTrigger(src string) (string, error) {
+	src = strings.TrimPrefix(src, "\ufeff")
+	if !strings.HasPrefix(src, "---\n") && !strings.HasPrefix(src, "---\r\n") {
+		return "", fmt.Errorf("no YAML frontmatter")
+	}
+	nl := strings.Index(src, "\n") + 1
+	end := strings.Index(src[nl:], "\n---")
+	if end < 0 {
+		return "", fmt.Errorf("unterminated YAML frontmatter")
+	}
+	front := src[nl : nl+end]
+	var kept []string
+	for _, line := range strings.Split(front, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "trigger:") {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	kept = append(kept, "trigger: auto")
+	return src[:nl] + strings.Join(kept, "\n") + src[nl+end:], nil
+}
+
+// itsySkillBudget is itsy's cap on injected skill text (prompts.rs truncates the
+// formatted skills at 4000 chars); leave room for its headers.
+const itsySkillBudget = 3600

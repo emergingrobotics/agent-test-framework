@@ -67,6 +67,8 @@ func runBotbrig(ctx context.Context, bin, cfg, script, logPath string, deadline 
 }
 
 // BotbrigVersion reports the launcher's git commit when it resolves into a checkout.
+// It records the launcher's file name, not its path, so a manifest can be shared
+// without exposing the machine's directory layout.
 func BotbrigVersion(bin string) string {
 	p, err := exec.LookPath(bin)
 	if err != nil {
@@ -77,9 +79,9 @@ func BotbrigVersion(bin string) string {
 	}
 	out, err := exec.Command("git", "-C", filepath.Dir(p), "describe", "--always", "--dirty").Output()
 	if err != nil {
-		return p
+		return filepath.Base(p)
 	}
-	return p + " @ " + string(trimNL(out))
+	return filepath.Base(p) + " @ " + string(trimNL(out))
 }
 
 // ImageID returns the local image id for ref, so a run pins the exact image.

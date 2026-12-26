@@ -3,6 +3,7 @@ package bench
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -29,7 +30,9 @@ type Model struct {
 	// OpenAI API; pi and itsy), or "openai-compatible" (BaseURL required; pi and itsy).
 	Provider string `json:"provider"`
 	ID       string `json:"id"`
-	BaseURL  string `json:"base_url"`
+	// BaseURL may name environment variables as ${VAR} or ${VAR:-default}, so a
+	// shared matrix need not carry anyone's hostnames: "${OLLAMA_URL}/v1".
+	BaseURL string `json:"base_url"`
 	// KeyEnv is the host environment variable holding the API key. It is read from
 	// the harness's own environment and handed to the container in a 0600 file
 	// outside the run folder; it is never written into the results.
@@ -39,7 +42,9 @@ type Model struct {
 	// CLAUDE_CODE_OAUTH_TOKEN. Subscription tokens are for Claude Code only, so
 	// such a model may only be used by claude contenders.
 	Auth string `json:"auth"`
-	// Hosts is the network allowlist for this model (fully qualified, host or host:port).
+	// Hosts is the network allowlist for this model (fully qualified, host or
+	// host:port). It defaults to base_url's host, so it is needed only for a
+	// provider without a base_url.
 	Hosts []string `json:"hosts"`
 	// Thinking, when set, is passed to agents that take an explicit reasoning level
 	// (pi --thinking). Recorded in the manifest either way.
@@ -58,6 +63,12 @@ type Contender struct {
 	// ExtraArgs are appended to the agent's command line verbatim (use sparingly:
 	// anything here is an asymmetry and is recorded in the manifest).
 	ExtraArgs []string `json:"extra_args"`
+	// SkillTrigger is for itsy only: how its staged copy of each skill is
+	// prepared. "auto" (the default) rewrites the frontmatter to
+	// "trigger: auto", so itsy injects the whole skill. "as-is" stages the
+	// original SKILL.md, so itsy applies its own default to it (an itsy that
+	// lists standard skills by name and description, as claude and pi do).
+	SkillTrigger string `json:"skill_trigger,omitempty"`
 }
 
 var labelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]*$`)
@@ -109,8 +120,26 @@ func (m *Matrix) validate() error {
 		default:
 			return fmt.Errorf("model %s: auth must be api-key or subscription", name)
 		}
-		if md.ID == "" || md.KeyEnv == "" || len(md.Hosts) == 0 {
-			return fmt.Errorf("model %s: id, key_env and hosts are required", name)
+		if md.BaseURL != "" {
+			u, err := expandEnv(md.BaseURL)
+			if err != nil {
+				return fmt.Errorf("model %s: base_url: %w", name, err)
+			}
+			md.BaseURL = u
+			if len(md.Hosts) == 0 {
+				h, err := urlHost(u)
+				if err != nil {
+					return fmt.Errorf("model %s: base_url: %w", name, err)
+				}
+				md.Hosts = []string{h}
+			}
+		}
+		if md.ID == "" || len(md.Hosts) == 0 {
+			return fmt.Errorf("model %s: id and hosts are required", name)
+		}
+		// A local endpoint such as Ollama takes no key; every hosted one does.
+		if md.KeyEnv == "" && md.Provider != "openai-compatible" {
+			return fmt.Errorf("model %s: key_env is required for provider %s", name, md.Provider)
 		}
 	}
 	seen := map[string]bool{}
@@ -131,6 +160,14 @@ func (m *Matrix) validate() error {
 		default:
 			return fmt.Errorf("contender %q: agent must be claude, pi or itsy", c.Agent)
 		}
+		switch {
+		case c.Agent != "itsy" && c.SkillTrigger != "":
+			return fmt.Errorf("contender %s@%s: skill_trigger applies to itsy only", c.Agent, c.Model)
+		case c.Agent == "itsy" && c.SkillTrigger == "":
+			c.SkillTrigger = "auto"
+		case c.Agent == "itsy" && c.SkillTrigger != "auto" && c.SkillTrigger != "as-is":
+			return fmt.Errorf("contender itsy@%s: skill_trigger must be auto or as-is", c.Model)
+		}
 		if c.Label == "" {
 			c.Label = c.Agent + "@" + c.Model
 		}
@@ -143,4 +180,43 @@ func (m *Matrix) validate() error {
 		seen[c.Label] = true
 	}
 	return nil
+}
+
+var envRefRE = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
+
+// expandEnv replaces ${VAR} and ${VAR:-default} in s. An unset or empty VAR
+// with no default is an error, so a run never starts against a half-filled URL.
+func expandEnv(s string) (string, error) {
+	var missing []string
+	out := envRefRE.ReplaceAllStringFunc(s, func(ref string) string {
+		m := envRefRE.FindStringSubmatch(ref)
+		if v := os.Getenv(m[1]); v != "" {
+			return v
+		}
+		if m[2] != "" {
+			return m[3]
+		}
+		missing = append(missing, m[1])
+		return ""
+	})
+	if len(missing) > 0 {
+		return "", fmt.Errorf("set %s in the environment", strings.Join(missing, ", "))
+	}
+	return out, nil
+}
+
+// urlHost returns the allowlist entry for a base URL: host:port when the URL
+// names a port, otherwise the bare host.
+func urlHost(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	if u.Hostname() == "" {
+		return "", fmt.Errorf("%q has no host", raw)
+	}
+	if u.Port() != "" {
+		return u.Hostname() + ":" + u.Port(), nil
+	}
+	return u.Hostname(), nil
 }

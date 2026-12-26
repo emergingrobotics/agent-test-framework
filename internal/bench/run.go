@@ -25,7 +25,10 @@ type Runner struct {
 	Jobs    int
 	Resume  bool
 	DryRun  bool
-	Log     io.Writer
+	// TimeoutScale multiplies every case's agent time limit (default 1). It applies
+	// to every contender alike and is recorded in the manifest.
+	TimeoutScale float64
+	Log          io.Writer
 
 	mu      sync.Mutex
 	results *os.File
@@ -44,6 +47,8 @@ type Manifest struct {
 	CaseHashes  map[string]string `json:"case_hashes"`
 	SkillHashes map[string]string `json:"skill_hashes"`
 	Order       []string          `json:"order"`
+	// TimeoutScale is the multiplier applied to every case's timeout_sec.
+	TimeoutScale float64 `json:"timeout_scale"`
 }
 
 type trial struct {
@@ -92,6 +97,20 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 	if _, err := os.Stat(r.RunDir); err == nil && !r.Resume {
 		return fmt.Errorf("%s already exists: pick a new --id, or pass --resume to finish it", r.RunDir)
+	}
+	if r.Resume {
+		if b, err := os.ReadFile(filepath.Join(r.RunDir, "manifest.json")); err == nil {
+			var old Manifest
+			if json.Unmarshal(b, &old) == nil {
+				prev := old.TimeoutScale
+				if prev == 0 {
+					prev = 1 // manifests written before --timeout-scale existed
+				}
+				if prev != r.scale() {
+					return fmt.Errorf("%s ran with --timeout-scale %g; resume with the same value, not %g", r.RunDir, prev, r.scale())
+				}
+			}
+		}
 	}
 	if err := os.MkdirAll(r.RunDir, 0o755); err != nil {
 		return err
@@ -142,9 +161,14 @@ func (r *Runner) Run(ctx context.Context) error {
 }
 
 func (r *Runner) preflight() error {
+	if err := r.checkItsySkillBudget(); err != nil {
+		return err
+	}
 	need := map[string]bool{}
 	for _, c := range r.Matrix.Contenders {
-		need[r.Matrix.Models[c.Model].KeyEnv] = true
+		if k := r.Matrix.Models[c.Model].KeyEnv; k != "" {
+			need[k] = true
+		}
 	}
 	var missing []string
 	for k := range need {
@@ -173,6 +197,7 @@ func (r *Runner) writeManifest(plan []trial, finished *time.Time) error {
 		Host: host, GoArch: runtime.GOARCH, Matrix: r.Matrix,
 		ImageID: ImageID(r.Matrix.Image), Botbrig: BotbrigVersion(r.Botbrig),
 		CaseHashes: map[string]string{}, SkillHashes: map[string]string{},
+		TimeoutScale: r.scale(),
 	}
 	path := filepath.Join(r.RunDir, "manifest.json")
 	if old, err := os.ReadFile(path); err == nil {
@@ -236,12 +261,17 @@ func (r *Runner) prepareTrial(t trial, dir string) (*Model, error) {
 		if err := copyTree(filepath.Join(r.Root, "skills", s), filepath.Join(dir, "skills", s)); err != nil {
 			return nil, err
 		}
+		if t.Contender.Agent == "itsy" && t.Contender.SkillTrigger == "auto" {
+			if err := itsyAutoTrigger(filepath.Join(dir, "skills", s, "SKILL.md")); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := copyFile(c.PromptPath(), filepath.Join(dir, "in", "prompt.md")); err != nil {
 		return nil, err
 	}
 	cmd := agentCommand(ct.Agent, md, c.Skills, ct.ExtraArgs)
-	if err := os.WriteFile(filepath.Join(dir, "in", "run.sh"), []byte(runScript(cmd, c.timeoutSec())), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "in", "run.sh"), []byte(runScript(cmd, r.agentTimeout(c))), 0o755); err != nil {
 		return nil, err
 	}
 	if err := prepareAgentHome(ct.Agent, md, filepath.Join(dir, "home")); err != nil {
@@ -328,7 +358,7 @@ func (r *Runner) runTrial(ctx context.Context, t trial) {
 		return
 	}
 	t0 := time.Now()
-	deadline := time.Duration(t.Case.timeoutSec()+180) * time.Second
+	deadline := time.Duration(r.agentTimeout(t.Case)+180) * time.Second
 	code, err := runBotbrig(ctx, r.Botbrig, cfgPath, ctrIn+"/run.sh", filepath.Join(dir, "agent.log"), deadline)
 	res.WallSec = time.Since(t0).Seconds()
 	cleanup() // the key is not needed past the agent run
@@ -449,7 +479,11 @@ func writeSecrets(md *Model) (string, func(), error) {
 	}
 	var once sync.Once
 	cleanup := func() { once.Do(func() { os.RemoveAll(d) }) }
-	body := fmt.Sprintf("%s=%s\n", keyEnvName(md), shellQuote(os.Getenv(md.KeyEnv)))
+	key := "none" // keyless local endpoint; the agents still want a non-empty value
+	if md.KeyEnv != "" {
+		key = os.Getenv(md.KeyEnv)
+	}
+	body := fmt.Sprintf("%s=%s\n", keyEnvName(md), shellQuote(key))
 	if err := os.WriteFile(filepath.Join(d, "env"), []byte(body), 0o600); err != nil {
 		cleanup()
 		return "", func() {}, err
@@ -567,4 +601,44 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+func (r *Runner) scale() float64 {
+	if r.TimeoutScale <= 0 {
+		return 1
+	}
+	return r.TimeoutScale
+}
+
+// agentTimeout is the case's agent time limit in seconds, after --timeout-scale.
+func (r *Runner) agentTimeout(c *Case) int {
+	return int(float64(c.timeoutSec())*r.scale() + 0.5)
+}
+
+// checkItsySkillBudget refuses a run in which itsy would get a case's skills
+// truncated, which would quietly hand it less guidance than the other agents.
+func (r *Runner) checkItsySkillBudget() error {
+	hasItsy := false
+	for _, c := range r.Matrix.Contenders {
+		// Only injected skills are subject to itsy's cap; "as-is" skills are
+		// listed by name and read from the file.
+		hasItsy = hasItsy || (c.Agent == "itsy" && c.SkillTrigger == "auto")
+	}
+	if !hasItsy {
+		return nil
+	}
+	for _, c := range r.Cases {
+		total := 0
+		for _, s := range c.Skills {
+			fi, err := os.Stat(filepath.Join(r.Root, "skills", s, "SKILL.md"))
+			if err != nil {
+				return fmt.Errorf("case %s: skill %s: %w", c.ID, s, err)
+			}
+			total += int(fi.Size())
+		}
+		if total > itsySkillBudget {
+			return fmt.Errorf("case %s: its skills total %d bytes; itsy truncates injected skills at about %d, so it would see less than the other agents", c.ID, total, itsySkillBudget)
+		}
+	}
+	return nil
 }
