@@ -124,7 +124,7 @@ Every case builds offline with the standard library only, so the scorer needs no
 ## Findings so far
 
 On `qwen4-code` under Ollama (runs r1–r6, December 2026), **pi beats itsy**. Across r3–r6, pi
-passed 87% of trials and the itsy variants 69% (p < 0.001). itsy also used 2.5–4× as many model
+passed 87% of trials and the itsy variants 69% (p = 0.002). itsy also used 2.5–4× as many model
 calls and 3–6.5× as many input tokens for the same work. Claude Code on Opus and Sonnet passed
 every case. Five itsy fixes, and two more after them, narrowed the gap without closing it. The
 only change with a clearly measured effect was letting the model run at its own temperature

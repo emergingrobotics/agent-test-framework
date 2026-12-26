@@ -9,8 +9,8 @@ table with `./bin/agentbench report results/2026-12-itsy-qwen4/r3 results/2026-1
 
 On a capable local thinking model, pi is the better agent, and itsy's design is the reason.
 
-- **pi wins, and the gap is real.** Across r3–r6, pi passed 90 of 103 trials (87%), and every
-  itsy variant together passed 98 of 143 (69%). Fisher's exact test gives p < 0.001. Against
+- **pi wins, and the gap is real.** Across r3–r6, pi passed 71 of 82 trials (87%), and every
+  itsy variant together passed 98 of 143 (69%). Fisher's exact test gives p = 0.002. Against
   patched itsy alone in r3 and r4, pi passed 39/42 and itsy 28/42 (p = 0.005).
 - **itsy does the same work at three to six times the cost.** In every run, itsy made 2.5–4×
   as many model calls as pi and read 3–6.5× as many input tokens. It wrote 1–1.8× as much
