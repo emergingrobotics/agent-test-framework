@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; }
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test ./...
+      - name: build
+        run: make build
+      - name: script syntax
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+      # Every matrix must load and plan; nothing runs, so no podman or model is needed.
+      - name: matrices
+        env:
+          OLLAMA_URL: http://model-host.invalid:11434
+          OPENAI_COMPAT_URL: http://model-host.invalid:30001
+        run: |
+          out=$(mktemp -d)
+          for m in $(find matrices -name '*.json'); do
+            ./bin/agentbench run --dry-run --out "$out" -m "$m" > /dev/null || { echo "matrix $m failed"; exit 1; }
+          done
