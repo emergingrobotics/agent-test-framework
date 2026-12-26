@@ -1,0 +1,33 @@
+{
+  "name": "r1-r2-baseline",
+  "//": "r1 and r2: pi vs upstream itsy 0.2.17 on qwen4-code under Ollama (set OLLAMA_URL). The Modelfile pins num_ctx 131072, so both agents get the same context. Run with -j 1.",
+  "image": "ghcr.io/gherlein/botbrig:latest",
+  "trials": 3,
+  "cases": [
+    "skills-canary",
+    "go-pi",
+    "rust-pi",
+    "go-lru-ttl",
+    "rust-expr",
+    "go-ringbuf-bugfix",
+    "rust-json"
+  ],
+  "models": {
+    "qwen4": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4"
+    }
+  ]
+}

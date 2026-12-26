@@ -1,0 +1,34 @@
+{
+  "name": "openai-compat-qwen",
+  "//": "pi vs itsy on a keyed OpenAI-compatible server (SGLang, vLLM, llama.cpp server, ...). Set OPENAI_COMPAT_URL (e.g. http://gpu-box.lan:30001) and OPENAI_COMPAT_API_KEY, and change models.qwen.id to the served model name.",
+  "image": "ghcr.io/gherlein/botbrig:latest",
+  "trials": 3,
+  "cases": [
+    "skills-canary",
+    "go-pi",
+    "rust-pi",
+    "go-lru-ttl",
+    "rust-expr",
+    "go-ringbuf-bugfix",
+    "rust-json"
+  ],
+  "models": {
+    "qwen": {
+      "provider": "openai-compatible",
+      "id": "qwen3.8-27b",
+      "base_url": "${OPENAI_COMPAT_URL}/v1",
+      "key_env": "OPENAI_COMPAT_API_KEY",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen"
+    }
+  ]
+}

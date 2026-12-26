@@ -1,0 +1,48 @@
+{
+  "name": "r6-limits",
+  "//": "r6: on top of temperature 1.0, do itsy output and thinking caps matter? itsy-open also raises max_output_tokens to 16384 and thinking_budget to 8000. itsy-t1 repeats r5 as a replication. Hard cases only, 5 trials. Run with -j 1.",
+  "image": "localhost/botbrig:itsy-testing-all-fixes-2",
+  "trials": 5,
+  "cases": [
+    "rust-pi",
+    "rust-expr",
+    "go-lru-ttl",
+    "rust-json"
+  ],
+  "models": {
+    "qwen4": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4",
+      "label": "itsy-t1@qwen4",
+      "extra_args": [
+        "--set",
+        "temperature=1.0"
+      ]
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4",
+      "label": "itsy-open@qwen4",
+      "extra_args": [
+        "--set",
+        "temperature=1.0",
+        "--set",
+        "max_output_tokens=16384",
+        "--set",
+        "thinking_budget=8000"
+      ]
+    }
+  ]
+}

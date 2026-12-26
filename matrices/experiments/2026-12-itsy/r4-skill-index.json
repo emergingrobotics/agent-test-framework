@@ -1,0 +1,39 @@
+{
+  "name": "r4-skill-index",
+  "//": "pi vs itsy built from itsy testing/all-fixes-2 (scripts/build-itsy-image.sh testing/all-fixes-2). itsy runs twice: itsy@qwen4 gets skills rewritten to trigger: auto (as in r1-r3); itsy-listed@qwen4 gets the original SKILL.md files, as pi does, so it uses its own skill index. Run with -j 1.",
+  "image": "localhost/botbrig:itsy-testing-all-fixes-2",
+  "trials": 3,
+  "cases": [
+    "skills-canary",
+    "go-pi",
+    "rust-pi",
+    "go-lru-ttl",
+    "rust-expr",
+    "go-ringbuf-bugfix",
+    "rust-json"
+  ],
+  "models": {
+    "qwen4": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4",
+      "label": "itsy-listed@qwen4",
+      "skill_trigger": "as-is"
+    }
+  ]
+}

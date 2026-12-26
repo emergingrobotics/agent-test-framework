@@ -1,0 +1,33 @@
+{
+  "name": "r3-all-fixes",
+  "//": "r3: like r1-r2-baseline, but itsy is built from the testing/all-fixes branch of the itsy fork (scripts/build-itsy-image.sh testing/all-fixes). pi is unchanged. Run with -j 1.",
+  "image": "localhost/botbrig:itsy-testing-all-fixes",
+  "trials": 3,
+  "cases": [
+    "skills-canary",
+    "go-pi",
+    "rust-pi",
+    "go-lru-ttl",
+    "rust-expr",
+    "go-ringbuf-bugfix",
+    "rust-json"
+  ],
+  "models": {
+    "qwen4": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4"
+    }
+  ]
+}

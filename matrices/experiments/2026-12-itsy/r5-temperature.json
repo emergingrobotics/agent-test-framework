@@ -1,0 +1,39 @@
+{
+  "name": "r5-temperature",
+  "//": "r5: does sampling temperature explain itsy vs pi? Hard cases only, 5 trials. itsy-t1 overrides itsy adaptive temperature (0.1 for coding) with 1.0, the Modelfile default pi runs at. Image from itsy testing/all-fixes-2. Run with -j 1.",
+  "image": "localhost/botbrig:itsy-testing-all-fixes-2",
+  "trials": 5,
+  "cases": [
+    "rust-pi",
+    "rust-expr",
+    "go-lru-ttl",
+    "rust-json"
+  ],
+  "models": {
+    "qwen4": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4",
+      "label": "itsy-t1@qwen4",
+      "extra_args": [
+        "--set",
+        "temperature=1.0"
+      ]
+    }
+  ]
+}

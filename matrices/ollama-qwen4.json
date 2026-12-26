@@ -1,0 +1,33 @@
+{
+  "name": "ollama-qwen4",
+  "//": "pi vs itsy on qwen4-code under Ollama (OpenAI-compatible, no key). Set OLLAMA_URL to the Ollama server as the containers reach it (a LAN hostname, not localhost), e.g. http://gpu-box.lan:11434. Run with -j 1: Ollama serves one request at a time. context_window should match the num_ctx your Modelfile pins.",
+  "image": "ghcr.io/gherlein/botbrig:latest",
+  "trials": 3,
+  "cases": [
+    "skills-canary",
+    "go-pi",
+    "rust-pi",
+    "go-lru-ttl",
+    "rust-expr",
+    "go-ringbuf-bugfix",
+    "rust-json"
+  ],
+  "models": {
+    "qwen4": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1",
+      "context_window": 131072
+    }
+  },
+  "contenders": [
+    {
+      "agent": "pi",
+      "model": "qwen4"
+    },
+    {
+      "agent": "itsy",
+      "model": "qwen4"
+    }
+  ]
+}
