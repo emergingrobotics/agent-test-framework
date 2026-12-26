@@ -1,0 +1,141 @@
+{
+  "run_id": "full-r6-helios",
+  "started": "2026-12-25T03:20:21.706294963-06:00",
+  "finished": "2026-12-25T14:13:28.149490561-06:00",
+  "goarch": "amd64",
+  "matrix": {
+    "name": "helios-qwen4-limits",
+    "//": "r6: on top of temperature 1.0, do itsy output and thinking caps matter? itsy-open also raises max_output_tokens to 16384 and thinking_budget to 8000. itsy-t1 repeats r5 as a replication. Hard cases only, 5 trials. Run with -j 1.",
+    "image": "localhost/botbrig:itsy-testing-all-fixes-2",
+    "trials": 5,
+    "cases": [
+      "rust-pi",
+      "rust-expr",
+      "go-lru-ttl",
+      "rust-json"
+    ],
+    "models": {
+      "qwen4": {
+        "provider": "openai-compatible",
+        "id": "qwen4-code:latest",
+        "base_url": "http://model-host:11434/v1",
+        "key_env": "",
+        "auth": "api-key",
+        "hosts": [
+          "model-host:11434"
+        ],
+        "thinking": "",
+        "context_window": 131072
+      }
+    },
+    "contenders": [
+      {
+        "agent": "pi",
+        "model": "qwen4",
+        "label": "pi@qwen4",
+        "extra_args": null
+      },
+      {
+        "agent": "itsy",
+        "model": "qwen4",
+        "label": "itsy-t1@qwen4",
+        "extra_args": [
+          "--set",
+          "temperature=1.0"
+        ],
+        "skill_trigger": "auto"
+      },
+      {
+        "agent": "itsy",
+        "model": "qwen4",
+        "label": "itsy-open@qwen4",
+        "extra_args": [
+          "--set",
+          "temperature=1.0",
+          "--set",
+          "max_output_tokens=16384",
+          "--set",
+          "thinking_budget=8000"
+        ],
+        "skill_trigger": "auto"
+      }
+    ],
+    "extra_allow": null
+  },
+  "image_id": "741c2c167fb8e24944c9bc0f4efb1df5c46e531356e5b061fc09860cb82b4630",
+  "botbrig": "botbrig @ v0.5.0-2-gbf7e39f-dirty",
+  "case_hashes": {
+    "go-lru-ttl": "0a85f8f38bf54286",
+    "rust-expr": "7974bf9d02980ea5",
+    "rust-json": "a83f6e674125236a",
+    "rust-pi": "7416a0fd3e75abe0"
+  },
+  "skill_hashes": {
+    "go-testing": "dbf18f54628942e5",
+    "high-precision-arithmetic": "b13a25e42248d01c",
+    "rust-std-only": "c041a811fbcd3439"
+  },
+  "order": [
+    "rust-pi/pi@qwen4/t01",
+    "rust-pi/itsy-t1@qwen4/t01",
+    "rust-pi/itsy-open@qwen4/t01",
+    "rust-expr/pi@qwen4/t01",
+    "rust-expr/itsy-t1@qwen4/t01",
+    "rust-expr/itsy-open@qwen4/t01",
+    "go-lru-ttl/pi@qwen4/t01",
+    "go-lru-ttl/itsy-t1@qwen4/t01",
+    "go-lru-ttl/itsy-open@qwen4/t01",
+    "rust-json/pi@qwen4/t01",
+    "rust-json/itsy-t1@qwen4/t01",
+    "rust-json/itsy-open@qwen4/t01",
+    "rust-pi/itsy-t1@qwen4/t02",
+    "rust-pi/itsy-open@qwen4/t02",
+    "rust-pi/pi@qwen4/t02",
+    "rust-expr/itsy-t1@qwen4/t02",
+    "rust-expr/itsy-open@qwen4/t02",
+    "rust-expr/pi@qwen4/t02",
+    "go-lru-ttl/itsy-t1@qwen4/t02",
+    "go-lru-ttl/itsy-open@qwen4/t02",
+    "go-lru-ttl/pi@qwen4/t02",
+    "rust-json/itsy-t1@qwen4/t02",
+    "rust-json/itsy-open@qwen4/t02",
+    "rust-json/pi@qwen4/t02",
+    "rust-pi/itsy-open@qwen4/t03",
+    "rust-pi/pi@qwen4/t03",
+    "rust-pi/itsy-t1@qwen4/t03",
+    "rust-expr/itsy-open@qwen4/t03",
+    "rust-expr/pi@qwen4/t03",
+    "rust-expr/itsy-t1@qwen4/t03",
+    "go-lru-ttl/itsy-open@qwen4/t03",
+    "go-lru-ttl/pi@qwen4/t03",
+    "go-lru-ttl/itsy-t1@qwen4/t03",
+    "rust-json/itsy-open@qwen4/t03",
+    "rust-json/pi@qwen4/t03",
+    "rust-json/itsy-t1@qwen4/t03",
+    "rust-pi/pi@qwen4/t04",
+    "rust-pi/itsy-t1@qwen4/t04",
+    "rust-pi/itsy-open@qwen4/t04",
+    "rust-expr/pi@qwen4/t04",
+    "rust-expr/itsy-t1@qwen4/t04",
+    "rust-expr/itsy-open@qwen4/t04",
+    "go-lru-ttl/pi@qwen4/t04",
+    "go-lru-ttl/itsy-t1@qwen4/t04",
+    "go-lru-ttl/itsy-open@qwen4/t04",
+    "rust-json/pi@qwen4/t04",
+    "rust-json/itsy-t1@qwen4/t04",
+    "rust-json/itsy-open@qwen4/t04",
+    "rust-pi/itsy-t1@qwen4/t05",
+    "rust-pi/itsy-open@qwen4/t05",
+    "rust-pi/pi@qwen4/t05",
+    "rust-expr/itsy-t1@qwen4/t05",
+    "rust-expr/itsy-open@qwen4/t05",
+    "rust-expr/pi@qwen4/t05",
+    "go-lru-ttl/itsy-t1@qwen4/t05",
+    "go-lru-ttl/itsy-open@qwen4/t05",
+    "go-lru-ttl/pi@qwen4/t05",
+    "rust-json/itsy-t1@qwen4/t05",
+    "rust-json/itsy-open@qwen4/t05",
+    "rust-json/pi@qwen4/t05"
+  ],
+  "timeout_scale": 2
+}

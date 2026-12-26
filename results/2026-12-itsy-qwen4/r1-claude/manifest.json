@@ -1,0 +1,125 @@
+{
+  "run_id": "full-r1-claude",
+  "started": "2026-12-22T09:59:11.733942166-06:00",
+  "finished": "2026-12-22T10:32:01.481104339-06:00",
+  "goarch": "amd64",
+  "matrix": {
+    "name": "subscription",
+    "//": "Claude Code only, on your Claude subscription: export CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`. Subscription tokens may not be used by pi or itsy.",
+    "image": "ghcr.io/gherlein/botbrig:latest",
+    "trials": 3,
+    "cases": [
+      "skills-canary",
+      "go-pi",
+      "rust-pi",
+      "go-lru-ttl",
+      "rust-expr",
+      "go-ringbuf-bugfix",
+      "rust-json"
+    ],
+    "models": {
+      "opus": {
+        "provider": "anthropic",
+        "id": "claude-opus-5-5",
+        "base_url": "",
+        "key_env": "CLAUDE_CODE_OAUTH_TOKEN",
+        "auth": "subscription",
+        "hosts": [
+          "api.anthropic.com"
+        ],
+        "thinking": "",
+        "context_window": 200000
+      },
+      "sonnet": {
+        "provider": "anthropic",
+        "id": "claude-sonnet-5-5",
+        "base_url": "",
+        "key_env": "CLAUDE_CODE_OAUTH_TOKEN",
+        "auth": "subscription",
+        "hosts": [
+          "api.anthropic.com"
+        ],
+        "thinking": "",
+        "context_window": 200000
+      }
+    },
+    "contenders": [
+      {
+        "agent": "claude",
+        "model": "sonnet",
+        "label": "claude@sonnet",
+        "extra_args": null
+      },
+      {
+        "agent": "claude",
+        "model": "opus",
+        "label": "claude@opus",
+        "extra_args": null
+      }
+    ],
+    "extra_allow": null
+  },
+  "image_id": "63540d5522915a86e8317b5c53c9e2f9938c9ebb6d2f104a6327a2592fc8816e",
+  "botbrig": "botbrig @ v0.5.0-2-gbf7e39f-dirty",
+  "case_hashes": {
+    "go-lru-ttl": "0a85f8f38bf54286",
+    "go-pi": "2a733e2ebb417780",
+    "go-ringbuf-bugfix": "bef1b1d03ae5d43c",
+    "rust-expr": "7974bf9d02980ea5",
+    "rust-json": "a83f6e674125236a",
+    "rust-pi": "7416a0fd3e75abe0",
+    "skills-canary": "60f7605d02ff5dc5"
+  },
+  "skill_hashes": {
+    "build-stamp": "f1541b39a0d784e4",
+    "debugging-from-tests": "b80d417b42904f0a",
+    "go-testing": "dbf18f54628942e5",
+    "high-precision-arithmetic": "b13a25e42248d01c",
+    "rust-std-only": "c041a811fbcd3439"
+  },
+  "order": [
+    "skills-canary/claude@sonnet/t01",
+    "skills-canary/claude@opus/t01",
+    "go-pi/claude@sonnet/t01",
+    "go-pi/claude@opus/t01",
+    "rust-pi/claude@sonnet/t01",
+    "rust-pi/claude@opus/t01",
+    "go-lru-ttl/claude@sonnet/t01",
+    "go-lru-ttl/claude@opus/t01",
+    "rust-expr/claude@sonnet/t01",
+    "rust-expr/claude@opus/t01",
+    "go-ringbuf-bugfix/claude@sonnet/t01",
+    "go-ringbuf-bugfix/claude@opus/t01",
+    "rust-json/claude@sonnet/t01",
+    "rust-json/claude@opus/t01",
+    "skills-canary/claude@opus/t02",
+    "skills-canary/claude@sonnet/t02",
+    "go-pi/claude@opus/t02",
+    "go-pi/claude@sonnet/t02",
+    "rust-pi/claude@opus/t02",
+    "rust-pi/claude@sonnet/t02",
+    "go-lru-ttl/claude@opus/t02",
+    "go-lru-ttl/claude@sonnet/t02",
+    "rust-expr/claude@opus/t02",
+    "rust-expr/claude@sonnet/t02",
+    "go-ringbuf-bugfix/claude@opus/t02",
+    "go-ringbuf-bugfix/claude@sonnet/t02",
+    "rust-json/claude@opus/t02",
+    "rust-json/claude@sonnet/t02",
+    "skills-canary/claude@sonnet/t03",
+    "skills-canary/claude@opus/t03",
+    "go-pi/claude@sonnet/t03",
+    "go-pi/claude@opus/t03",
+    "rust-pi/claude@sonnet/t03",
+    "rust-pi/claude@opus/t03",
+    "go-lru-ttl/claude@sonnet/t03",
+    "go-lru-ttl/claude@opus/t03",
+    "rust-expr/claude@sonnet/t03",
+    "rust-expr/claude@opus/t03",
+    "go-ringbuf-bugfix/claude@sonnet/t03",
+    "go-ringbuf-bugfix/claude@opus/t03",
+    "rust-json/claude@sonnet/t03",
+    "rust-json/claude@opus/t03"
+  ],
+  "timeout_scale": 2
+}

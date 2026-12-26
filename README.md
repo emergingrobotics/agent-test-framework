@@ -33,11 +33,13 @@ version does it for any set of agents and models:
 - **podman** (rootless) and **Go 1.26+** on the host, to build `agentbench`.
 - **API keys** in the environment of the `agentbench` process, named by each model's `key_env`.
   `ANTHROPIC_API_KEY` (an Anthropic Console key) for the foundation matrices, which compare
-  all three agents. Note that `withllm` exports only a LiteLLM key, not this one.
+  all three agents.
 - **Or a Claude subscription**, for Claude Code alone: run `claude setup-token` once and export
   the token as `CLAUDE_CODE_OAUTH_TOKEN`, then use `matrices/subscription.json`. Anthropic only
   permits subscription tokens in Claude Code, so the harness refuses to hand one to pi or itsy;
   comparing those needs an API key.
+- **Or a local model server** such as Ollama, for pi and itsy with no key: set `OLLAMA_URL` to
+  an address the containers can reach (a LAN hostname, not `localhost`).
 - Optional, for `make selftest-local`: `go` and `cargo` on the host.
 
 ## Quick start
@@ -54,6 +56,10 @@ claude setup-token                 # once: log in, copy the sk-ant-oat01-... tok
 export CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-...
 make smoke-sub
 make run MATRIX=matrices/subscription.json
+
+# pi vs itsy on a local Ollama model, no key
+export OLLAMA_URL=http://gpu-box.lan:11434
+make run MATRIX=matrices/ollama-qwen4.json ARGS="-j 1"
 ```
 
 `run` prints one line per trial as it finishes, then the report:
@@ -115,6 +121,17 @@ See [`docs/FAIRNESS.md`](docs/FAIRNESS.md) for what is held equal and what is no
 
 Every case builds offline with the standard library only, so the scorer needs no network.
 
+## Findings so far
+
+On `qwen4-code` under Ollama (runs r1–r6, December 2026), **pi beats itsy**. Across r3–r6, pi
+passed 87% of trials and the itsy variants 69% (p < 0.001). itsy also used 2.5–4× as many model
+calls and 3–6.5× as many input tokens for the same work. Claude Code on Opus and Sonnet passed
+every case. Five itsy fixes, and two more after them, narrowed the gap without closing it. The
+only change with a clearly measured effect was letting the model run at its own temperature
+instead of itsy's 0.1. On this model, itsy's small-model scaffolding costs more than it adds.
+Full numbers, statistics and caveats:
+[docs/RESULTS-itsy-qwen4.md](docs/RESULTS-itsy-qwen4.md).
+
 ## Configuration
 
 A **matrix** (`matrices/*.json`) is one benchmark plan:
@@ -129,18 +146,29 @@ A **matrix** (`matrices/*.json`) is one benchmark plan:
     "sonnet": {
       "provider": "anthropic",                // anthropic | openai | openai-compatible
       "id": "claude-sonnet-5-5",
-      "key_env": "ANTHROPIC_API_KEY",         // read from agentbench's environment
+      "key_env": "ANTHROPIC_API_KEY",         // read from agentbench's environment;
+                                              // omit for a keyless local endpoint (Ollama)
       "auth": "api-key",                      // or "subscription": key_env holds a
                                               // `claude setup-token` token; claude only
-      "hosts": ["api.anthropic.com"],         // the agent container's network allowlist
+      "hosts": ["api.anthropic.com"],         // the agent container's network allowlist;
+                                              // defaults to base_url's host when there is one
       "context_window": 200000,               // pinned in itsy, which otherwise probes small
       "thinking": ""                          // optional: passed as pi --thinking
-    }
+    },
+    "local": {
+      "provider": "openai-compatible",
+      "id": "qwen4-code:latest",
+      "base_url": "${OLLAMA_URL}/v1"          // ${VAR} and ${VAR:-default} expand from the
+    }                                         // environment, so no hostnames in the file
   },
   "contenders": [
     { "agent": "claude", "model": "sonnet" }, // label defaults to claude@sonnet
     { "agent": "pi",     "model": "sonnet" },
-    { "agent": "itsy",   "model": "sonnet", "extra_args": [] }
+    { "agent": "itsy",   "model": "sonnet", "extra_args": [] },
+    { "agent": "itsy",   "model": "sonnet", "label": "itsy-listed@sonnet",
+      "skill_trigger": "as-is" }              // itsy only: "auto" (default) rewrites each
+                                              // staged SKILL.md to `trigger: auto`; "as-is"
+                                              // stages it unchanged, as pi and claude get it
   ]
 }
 ```
@@ -151,7 +179,10 @@ Shipped matrices:
 |---|---|---|
 | `smoke.json` | claude, pi, itsy on Sonnet | Two easy cases, one trial: check the setup |
 | `foundation.json` | claude, pi, itsy on Sonnet and on Opus | The main comparison: 7 cases × 6 contenders × 3 trials |
-| `local-qwen.json` | pi, itsy on dgx1's qwen3.8-27b | Local models (Claude Code cannot drive an OpenAI-compatible endpoint) |
+| `subscription.json` | claude on Sonnet and on Opus | Claude Code on your Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`) |
+| `ollama-qwen4.json` | pi, itsy on `qwen4-code` under Ollama | Local model, no key: set `OLLAMA_URL`, run with `-j 1` (Claude Code cannot drive an OpenAI-compatible endpoint) |
+| `openai-compat-qwen.json` | pi, itsy on a keyed OpenAI-compatible server | SGLang, vLLM or similar: set `OPENAI_COMPAT_URL` and `OPENAI_COMPAT_API_KEY` |
+| `experiments/2026-12-itsy/` | one matrix per run, r1–r6 | The itsy investigation in [docs/RESULTS-itsy-qwen4.md](docs/RESULTS-itsy-qwen4.md). r3–r6 need itsy images built from the itsy fork's branches |
 
 `agentbench run` flags:
 
@@ -174,15 +205,41 @@ Shipped matrices:
 days can be merged:
 
 ```sh
-./bin/agentbench report runs/foundation-r1 runs/foundation-r2 -o compare.md
+./bin/agentbench report -o compare.md runs/foundation-r1 runs/foundation-r2
 ```
 
 **Run only pi vs itsy on hard cases:**
 
 ```sh
-withllm ./bin/agentbench run --contenders pi@opus,itsy@opus \
+./bin/agentbench run --contenders pi@opus,itsy@opus \
   --cases rust-expr,go-ringbuf-bugfix,rust-json --id hard-pi-itsy
 ```
+
+**Run everything in sequence, overnight.** `scripts/full-run.sh TAG` runs Claude on your
+subscription, then pi and itsy on your Ollama server, one trial at a time, and writes
+`runs/TAG-report.md`. `SCALE` (default 2) multiplies every time limit. `SKIP_CLAUDE=1` or
+`SKIP_LOCAL=1` drops a half, and `LOCAL_MATRIX` picks the local-model matrix (default
+`matrices/ollama-qwen4.json`). Rerunning the same TAG resumes it.
+
+**Keep a local-model run going unattended.** `scripts/supervise-run.sh TAG [PID]` waits for PID
+(an earlier run) to exit, then runs `full-run.sh TAG` until every trial has a result. It waits
+out model-server outages, re-runs harness errors and trials that ended while the model was down,
+and logs to `runs/TAG-supervise.log`. Detach it so it outlives your terminal:
+
+```sh
+setsid nohup env OLLAMA_URL=http://gpu-box.lan:11434 LOCAL_MATRIX=matrices/ollama-qwen4.json \
+  scripts/supervise-run.sh r1 >/dev/null 2>&1 </dev/null &
+```
+
+**Publish results.** `scripts/archive-runs.sh results/<experiment> runs/<run>...` copies each
+run's results, report and manifest into `results/`, without the trial folders, the machine's
+hostname, or any host listed in `HIDE_HOSTS`. See [docs/EXTENDING.md](docs/EXTENDING.md).
+
+**Test a local itsy branch.** `scripts/build-itsy-image.sh REF` builds a botbrig image whose
+itsy comes from REF in an itsy checkout (`ITSY_DIR`, default `../itsy`), tagged
+`localhost/botbrig:itsy-<ref>`. It builds
+from a clean `git archive`, labels the image with the commit (itsy's `--version` does not
+change), and prints which `itsy` the agent will run. Point a matrix's `image` at the tag.
 
 **Add a case.** Create `cases/<id>/` with:
 
@@ -200,6 +257,9 @@ failing.
 
 **Add or change a skill.** Put it in `skills/<name>/SKILL.md` and list it in a case's `skills`.
 Its hash goes into every run's manifest, so a changed skill is visible when comparing runs.
+
+**Add a model or an agent, or run an experiment.** See [docs/EXTENDING.md](docs/EXTENDING.md):
+every file to touch, and how to check each step before spending model time.
 
 ## Output layout
 
@@ -231,10 +291,17 @@ agent-test-framework/
 ├── internal/bench/        matrix, cases, agent commands, botbrig launch, scoring, report
 ├── cases/<id>/            case.json, prompt.md, seed/, oracle/, reference/
 ├── skills/<name>/         the skill library cases draw from
-├── matrices/              benchmark plans
-├── docs/FAIRNESS.md       what is held equal, and the known asymmetries
+├── matrices/              benchmark plans; experiments/<date-topic>/ for one-off studies
+├── docs/
+│   ├── FAIRNESS.md        what is held equal, and the known asymmetries
+│   ├── EXTENDING.md       adding cases, skills, models, agents and experiments
+│   └── RESULTS-*.md       write-ups of finished experiments
+├── results/<experiment>/  archived run results behind each write-up (no transcripts)
+├── scripts/               full-run.sh, supervise-run.sh, archive-runs.sh, build-itsy-image.sh
 ├── legacy/                the original hax-vs-omp bash harness and its findings
 ├── runs/                  output (git-ignored)
+├── .github/workflows/     CI: fmt, vet, tests, and every matrix must load
+├── LICENSE                MIT
 └── Makefile
 ```
 
@@ -245,3 +312,7 @@ make test            # vet + unit tests (parsers, plan rotation, matrix validati
 make selftest-local  # oracle soundness, fast, on the host
 make selftest        # oracle soundness in the real botbrig scorer
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

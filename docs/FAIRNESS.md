@@ -48,10 +48,23 @@ skills it reported loading (`skills_seen`).
    id".
 6. **Cost reporting.** Claude Code and pi report cost. itsy reports tokens only. Compare tokens
    across all three, and cost only between the agents that report it.
-7. **Exit codes.** itsy exits 0 after an API error. The harness does not trust exit codes. It
+7. **How each agent gets its skills.** Claude Code and pi list each skill's name and
+   description in the prompt, and the model reads the file when it decides to. itsy has no such
+   list. It injects a skill's whole text only when the frontmatter says `trigger: auto` (or
+   `match` with a keyword hit). A standard `SKILL.md` has no trigger, so itsy treats it as manual
+   and never shows it in a headless run. The harness therefore adds `trigger: auto` to the
+   *staged copy* of each skill for itsy trials (the originals are unchanged). itsy then always
+   gets the full text of the case's skills, which is a little more direct than the other agents
+   get. The run also refuses to start if a case's skills exceed itsy's injection cap (about
+   4000 characters), which would cut them off for itsy alone. Runs made before 2026-12-22
+   gave itsy no skills at all.
+   An itsy contender with `"skill_trigger": "as-is"` gets the original files instead. An itsy
+   that lists standard `SKILL.md` skills by name and description (the `listed` default) then
+   gets the same treatment as claude and pi, and the injection cap check is skipped for it.
+8. **Exit codes.** itsy exits 0 after an API error. The harness does not trust exit codes. It
    scores the workspace, and it excludes trials whose output shows the API refused the key.
 
-- **Subscription runs.** A model with `"auth": "subscription"` runs Claude Code on a Claude
+9. **Subscription runs.** A model with `"auth": "subscription"` runs Claude Code on a Claude
   plan instead of a Console key. The model is the same, but the plan's rate limits can slow or
   stall long runs, and the cost column is Claude Code's list-price estimate, not a charge. Don't
   compare its timings with API-key runs of pi and itsy without saying so.
